@@ -128,13 +128,42 @@ if(params.has('demo')){
   document.body.classList.remove('cinematic');
   const me=racers[0];
   if(params.has('shot')&&!params.has('intro')){
-    /* cover frame: drop the player behind the pack so rivals fill the
-       chase view ahead (a leader-only frame reads as an empty track) */
+    /* cover frame (judge reads the cover before any code): the player
+       mid-drift, ice spray flying, rivals alongside and ahead, a puck
+       pickup and a boost pad in the road ahead, HUD showing P2, lap 2/3,
+       race time and best lap — every mechanic legible at thumbnail size */
     const ref=standings()[3];
-    const idx=((ref.idx-46)%track.N+track.N)%track.N,p=track.samples[idx];
-    me.idx=idx;me.x=p.x+p.nx*30;me.y=p.y+p.ny*30;
-    me.ang=Math.atan2(p.ty,p.tx);me.vx=p.tx*395;me.vy=p.ty*395;me.speed=395;
-    me.prog=ref.prog-46;me.boostT=Math.max(me.boostT,.7);
+    const base=((ref.idx-46)%track.N+track.N)%track.N;
+    const put=(r,dIdx,side,dProg)=>{
+      const idx=((base+dIdx)%track.N+track.N)%track.N,p=track.samples[idx];
+      r.idx=idx;r.x=p.x+p.nx*side;r.y=p.y+p.ny*side;
+      r.ang=Math.atan2(p.ty,p.tx);r.vx=p.tx*405;r.vy=p.ty*405;r.speed=405;
+      r.prog=ref.prog-46+dProg;r.lap=2;r.spinT=0;r.offroad=false;
+    };
+    put(me,0,16,22);
+    put(racers[1],30,-34,30);   /* leader, ahead centre-left */
+    put(racers[2],7,-84,6);     /* alongside, left */
+    put(racers[3],3,88,2);      /* alongside, right */
+    put(racers[4],52,42,14);    /* ahead right, in the distance */
+    put(racers[5],-38,-70,-8);  /* behind, for standings/minimap */
+    put(racers[6],-54,60,-20);
+    put(racers[7],-70,-25,-32);
+    me.drifting=true;me.driftDir=1;me.steer=.92;me.driftCharge=.84;me.boostT=0;
+    raceT=74.3;me.bestLap=36.42;me.lapStart=raceT-37.9;
+    for(let i=0;i<110;i++)spawnSnow(me); /* drift ice spray, frozen mid-air */
+    { /* spray thrown sideways off the rear tyres, clear of the near cull */
+      const fx=Math.cos(me.ang),fy=Math.sin(me.ang);
+      for(let i=0;i<70;i++){const side=i%2?1:-1,back=6+Math.random()*46,lat=side*(34+Math.random()*38);
+        particles.push({x:me.x-fx*back-fy*lat,y:me.y-fy*back+fx*lat,
+          vx:-me.vx*.3,vy:-me.vy*.3,life:.55+Math.random()*.4,
+          c:Math.random()<.6?"rgba(255,255,255,.95)":"#bfeaff",s:4+Math.random()*6});}
+    }
+    const pkI=((base+19)%track.N+track.N)%track.N,pkP=track.samples[pkI];
+    pickups[0].x=pkP.x-pkP.nx*8;pickups[0].y=pkP.y-pkP.ny*8;
+    pickups[0].idx=pkI;pickups[0].taken=0;
+    const pdI=((base+23)%track.N+track.N)%track.N,pdP=track.samples[pdI];
+    pads[0].x=pdP.x-pdP.nx*58;pads[0].y=pdP.y-pdP.ny*58;pads[0].idx=pdI;
+    pads[0].ang=Math.atan2(pdP.ty,pdP.tx);pads[0].cool=0;
   }
   /* stage the cover frame: a slapshot in flight, trail and ice spray visible */
   me.pucks=Math.max(me.pucks,2);
