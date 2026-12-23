@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SLAPSHOT KART — Drift. Charge. Shoot.</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#07182e;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;color:#eaf6ff}
+  #wrap{position:fixed;inset:0;height:100dvh}
+  canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .panel{background:linear-gradient(160deg,rgba(8,32,58,.92),rgba(5,18,36,.88));border:1px solid rgba(140,210,255,.45);border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(3px)}
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;inset:0;pointer-events:none;display:none}
+  #posBox{position:absolute;left:18px;top:16px;padding:10px 18px 8px;text-align:center;min-width:132px}
+  #posNum{font-size:54px;font-weight:900;line-height:.95;letter-spacing:-1px;color:#fff;text-shadow:0 3px 0 #0b4d8f,0 6px 18px rgba(0,0,0,.5)}
+  #posNum small{font-size:24px;color:#8fd3ff}
+  #lapLine{font-size:15px;font-weight:800;letter-spacing:2px;color:#bfe6ff}
+  #timeBox{position:absolute;left:18px;top:142px;padding:8px 14px;font-variant-numeric:tabular-nums}
+  #timeBox .t{font-size:22px;font-weight:800}
+  #timeBox .lab{font-size:10px;letter-spacing:2px;color:#8fd3ff;font-weight:700}
+  #standings{position:absolute;right:18px;top:16px;padding:10px 12px;width:218px}
+  #standings h3{font-size:11px;letter-spacing:3px;color:#8fd3ff;margin-bottom:6px}
+  #standings ol{list-style:none}
+  #standings li{display:flex;align-items:center;gap:8px;padding:2.5px 6px;border-radius:7px;font-size:14px;font-weight:700}
+  #standings li .n{width:18px;color:#9fd8ff;font-variant-numeric:tabular-nums}
+  #standings li .dot{width:12px;height:12px;border-radius:4px;border:2px solid rgba(255,255,255,.75);flex:none}
+  #standings li .gap{margin-left:auto;font-size:11px;color:#9fd8ff;font-variant-numeric:tabular-nums}
+  #standings li.me{background:linear-gradient(90deg,rgba(255,176,0,.95),rgba(255,120,0,.85));color:#201200}
+  #standings li.me .n,#standings li.me .gap{color:#4a2c00}
+  #speedBox{position:absolute;right:22px;bottom:20px;text-align:right;padding:10px 16px}
+  #speedNum{font-size:46px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+  #speedBox .unit{font-size:12px;letter-spacing:2px;color:#8fd3ff;font-weight:800}
+  #puckBox{position:absolute;left:18px;bottom:20px;padding:10px 14px;min-width:210px}
+  #puckBox .lab{font-size:10px;letter-spacing:2.5px;color:#8fd3ff;font-weight:800;margin-bottom:5px}
+  #pucks{font-size:20px;letter-spacing:4px;line-height:1}
+  #driftWrap{height:12px;border-radius:7px;background:rgba(255,255,255,.14);margin-top:8px;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
+  #driftBar{height:100%;width:0%;border-radius:7px;background:linear-gradient(90deg,#35c4ff,#7dffcb,#ffd23e,#ff7a1a);transition:width .05s linear}
+  #driftLab{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#cfefff;margin-top:4px}
+  #minimap{position:absolute;right:18px;top:292px;width:218px;height:150px;padding:6px}
+  #minimap canvas{width:100%;height:100%;display:block}
+  #msg{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);font-size:88px;font-weight:1000;letter-spacing:2px;color:#fff;text-shadow:0 4px 0 #0b4d8f,0 10px 34px rgba(0,0,0,.6);text-align:center;white-space:nowrap}
+  #submsg{position:absolute;left:50%;top:calc(26% + 74px);transform:translateX(-50%);font-size:19px;font-weight:800;letter-spacing:3px;color:#ffe9a8;text-shadow:0 2px 10px rgba(0,0,0,.7);white-space:nowrap}
+  #hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:13px;font-weight:700;letter-spacing:1px;color:rgba(230,246,255,.92);background:rgba(4,20,40,.55);padding:6px 14px;border-radius:20px;white-space:nowrap}
+  /* ---------- Menus ---------- */
+  .screen{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 26%,rgba(10,50,96,.42),rgba(3,12,26,.68) 72%);padding:18px;overflow:auto}
+  .logo{text-align:center;padding:18px 54px 16px;border-radius:26px;border:1px solid rgba(140,210,255,.38);
+    background:radial-gradient(ellipse at 50% 42%,rgba(6,30,60,.88),rgba(3,14,30,.78) 78%);
+    box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16);backdrop-filter:blur(4px)}
+  .logo .over{font-size:15px;font-weight:900;letter-spacing:7px;color:#aee2ff;text-shadow:0 2px 8px rgba(0,0,0,.9)}
+  .logo h1{font-size:min(92px,13vw);font-weight:1000;font-style:italic;letter-spacing:1px;line-height:.95;color:#fff;text-shadow:0 4px 0 rgba(4,24,48,.85),0 10px 30px rgba(0,0,0,.8)}
+  .logo h1 .a{color:#ffd23e}.logo h1 .b{color:#35c4ff}
+  .logo .tag{font-size:min(21px,4.4vw);font-weight:900;letter-spacing:5px;color:#ffe9a8;margin-top:6px;text-shadow:0 2px 10px rgba(0,0,0,.95)}
+  .card{padding:18px 22px;max-width:860px;width:min(94vw,860px)}
+  .card h2{font-size:13px;letter-spacing:4px;color:#8fd3ff;margin-bottom:10px}
+  #trackRow{display:flex;gap:12px;flex-wrap:wrap}
+  .trackBtn{flex:1;min-width:200px;pointer-events:auto;cursor:pointer;text-align:left;color:#eaf6ff;padding:13px 15px;border-radius:12px;border:2px solid rgba(140,210,255,.35);background:linear-gradient(165deg,rgba(18,64,110,.9),rgba(8,30,58,.9));font-family:inherit}
+  .trackBtn:hover{border-color:#8fd3ff}
+  .trackBtn.sel{border-color:#ffd23e;background:linear-gradient(165deg,rgba(120,80,4,.92),rgba(70,44,2,.92))}
+  .trackBtn .tn{font-size:19px;font-weight:900}
+  .trackBtn .td{font-size:13px;color:#cfe9ff;margin-top:3px;line-height:1.45}
+  .trackBtn .tm{font-size:11px;letter-spacing:1.5px;color:#ffe9a8;font-weight:800;margin-top:7px}
+  #howto{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 22px;font-size:14.5px;line-height:1.5}
+  #howto b{color:#ffd23e}
+  kbd{background:#eaf6ff;color:#0a2c4e;border-radius:5px;padding:1px 7px;font-weight:900;font-family:inherit;font-size:13px;box-shadow:0 2px 0 #7fb6dd}
+  .bigBtn{pointer-events:auto;cursor:pointer;border:none;font-family:inherit;font-size:27px;font-weight:1000;font-style:italic;letter-spacing:2px;color:#231300;padding:16px 58px;border-radius:16px;background:linear-gradient(180deg,#ffe066,#ffb300 55%,#ff8a00);box-shadow:0 8px 0 #b25e00,0 18px 38px rgba(0,0,0,.5)}
+  .bigBtn:hover{filter:brightness(1.07)} .bigBtn:active{transform:translateY(5px);box-shadow:0 3px 0 #b25e00}
+  .ghostBtn{pointer-events:auto;cursor:pointer;font-family:inherit;font-size:16px;font-weight:900;letter-spacing:1px;color:#cfefff;padding:11px 26px;border-radius:12px;border:2px solid rgba(140,210,255,.55);background:rgba(8,32,58,.8)}
+  #results{display:none}
+  #podium{display:flex;align-items:flex-end;gap:14px}
+  .pod{text-align:center;width:150px}
+  .pod .who{font-weight:900;font-size:17px;margin-bottom:4px}
+  .pod .block{border-radius:10px 10px 0 0;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:1000;color:rgba(0,0,0,.45)}
+  #resTable{border-collapse:collapse;width:min(92vw,560px);font-size:16px;font-variant-numeric:tabular-nums}
+  #resTable td,#resTable th{padding:6px 12px;text-align:left}
+  #resTable tr.me td{background:rgba(255,176,0,.9);color:#201200;font-weight:900}
+  #resTable th{color:#8fd3ff;font-size:11px;letter-spacing:2.5px}
+  .btnRow{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+  /* touch */
+  #touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;align-items:flex-end;
+    padding:0 calc(14px + env(safe-area-inset-right,0px)) calc(86px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));
+    pointer-events:none;z-index:5}
+  .tCluster{display:flex;gap:12px}
+  .tBtn{pointer-events:auto;width:74px;height:74px;border-radius:30%;border:2px solid rgba(159,216,255,.65);
+    background:linear-gradient(160deg,rgba(22,66,112,.82),rgba(5,22,44,.85));color:#eaf6ff;font-size:26px;font-weight:900;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -8px 14px rgba(0,0,0,.35),0 6px 16px rgba(0,0,0,.4);
+    user-select:none;-webkit-user-select:none;touch-action:none;transition:transform .06s,filter .06s,box-shadow .06s}
+  .tBtn svg{pointer-events:none;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+  .tBtn .tLab{font-size:8.5px;font-weight:900;letter-spacing:1.2px;line-height:1;color:#bfe6ff;pointer-events:none}
+  .tBtn[data-k="gas"] .tLab{color:#ffd23e}
+  .tBtn[data-k="brake"] .tLab{color:#ff9a8a}
+  /* pressed = pedal stomped: sinks, lights up */
+  .tBtn.on{transform:translateY(3px) scale(.94);filter:brightness(1.45);
+    border-color:#ffd23e;box-shadow:inset 0 3px 10px rgba(0,0,0,.55),0 0 18px rgba(255,210,62,.75)}
+  .tBtn[data-k="brake"].on{border-color:#ff5a3c;box-shadow:inset 0 3px 10px rgba(0,0,0,.55),0 0 18px rgba(255,80,50,.8)}
+  .tBtn[data-k="gas"].on{border-color:#ffb300;box-shadow:inset 0 3px 10px rgba(0,0,0,.55),0 0 20px rgba(255,170,0,.9)}
+  /* steering wheel (mobile): drag = analog steer, Mario-Kart-Tour style slide */
+  #wheel{pointer-events:auto;width:132px;height:132px;border-radius:50%;position:relative;flex:none;
+    background:radial-gradient(circle at 50% 42%,rgba(28,78,128,.88),rgba(5,22,44,.92) 72%);
+    border:2px solid rgba(159,216,255,.65);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -12px 22px rgba(0,0,0,.45),0 8px 20px rgba(0,0,0,.45);
+    user-select:none;-webkit-user-select:none;touch-action:none}
+  #wheel svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  #wheelRotor{transform-origin:50% 50%}
+  #wheel .wLab{position:absolute;left:0;right:0;bottom:7px;text-align:center;font-size:8.5px;
+    font-weight:900;letter-spacing:1.6px;color:#bfe6ff;pointer-events:none}
+  #wheel.on{border-color:#ffd23e;box-shadow:inset 0 2px 0 rgba(255,255,255,.4),inset 0 -12px 22px rgba(0,0,0,.45),0 0 20px rgba(255,210,62,.65)}
+  #viewBtn{position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:7;pointer-events:auto;cursor:pointer;
+    font-family:inherit;font-size:12px;font-weight:900;letter-spacing:1.4px;color:#cfefff;padding:7px 14px;border-radius:20px;
+    border:2px solid rgba(140,210,255,.55);background:rgba(8,32,58,.72);backdrop-filter:blur(3px)}
+  #viewBtn:active{transform:translateX(-50%) translateY(2px)}
+  #statusPill{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:6;pointer-events:none;display:none;
+    font-size:13px;font-weight:1000;letter-spacing:2px;color:#201200;background:linear-gradient(90deg,#ffd23e,#ffb300);
+    padding:6px 16px;border-radius:20px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  #skipHint{position:absolute;right:16px;bottom:16px;z-index:7;display:none;pointer-events:none;
+    font-size:12px;font-weight:800;letter-spacing:1.6px;color:rgba(230,246,255,.92);
+    background:rgba(4,20,40,.55);padding:6px 14px;border-radius:20px}
+  @media (max-width:760px){#viewBtn{top:calc(8px + env(safe-area-inset-top,0px));font-size:10.5px;padding:5px 10px}
+    #statusPill{top:calc(44px + env(safe-area-inset-top,0px));font-size:11px;padding:5px 12px}
+    #skipHint{bottom:calc(150px + env(safe-area-inset-bottom,0px));font-size:10.5px}}
+  @media (max-height:500px){#viewBtn{top:calc(6px + env(safe-area-inset-top,0px));font-size:10.5px;padding:5px 10px}
+    #statusPill{top:calc(40px + env(safe-area-inset-top,0px));font-size:11px;padding:5px 12px}}
+  body.cinematic #standings,body.cinematic #minimap,body.cinematic #puckBox,
+  body.cinematic #speedBox,body.cinematic #hint,body.cinematic #posBox,
+  body.cinematic #timeBox{display:none!important}
+  #assistRow{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+  #assistBtn{pointer-events:auto;cursor:pointer;font-family:inherit;font-size:13px;font-weight:900;
+    letter-spacing:1.2px;color:#cfefff;padding:8px 18px;border-radius:20px;
+    border:2px solid rgba(140,210,255,.55);background:rgba(8,32,58,.8)}
+  #assistBtn b,#dirBtn b,#wxBtn b{color:#ffd23e}
+  #dirBtn,#wxBtn{pointer-events:auto;cursor:pointer;font-family:inherit;font-size:13px;font-weight:900;
+    letter-spacing:1.2px;color:#cfefff;padding:8px 18px;border-radius:20px;
+    border:2px solid rgba(140,210,255,.55);background:rgba(8,32,58,.8)}
+  @media (max-width:760px){#dirBtn,#wxBtn{font-size:12px;padding:6px 14px}}
+  body.force-touch.racing #touch{display:flex}
+  @media (pointer:coarse){body.racing #touch{display:flex}#hint{display:none}
+    #puckBox{bottom:calc(172px + env(safe-area-inset-bottom,0px))}#speedBox{bottom:calc(172px + env(safe-area-inset-bottom,0px))}}
+
+  /* ---------- Small screens: portrait phones ---------- */
+  @media (max-width:760px){
+    /* menu: top-aligned + scrollable so nothing is clipped off the top */
+    .screen{justify-content:flex-start;gap:10px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+      padding:calc(10px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px))
+              calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+    .logo{padding:10px 14px 9px;border-radius:18px;max-width:100%}
+    .logo .over{font-size:11px;letter-spacing:4px}
+    .logo h1{font-size:min(54px,10.2vw);white-space:nowrap}
+    .logo .tag{font-size:12px;letter-spacing:2.5px;margin-top:4px;white-space:nowrap}
+    .card{padding:12px 14px;width:100%}
+    .card h2{font-size:11px;letter-spacing:2.5px;margin-bottom:8px}
+    #trackRow{flex-direction:column;gap:8px}
+    .trackBtn{flex:none;min-width:0;padding:10px 12px}
+    .trackBtn .tn{font-size:16px}
+    .trackBtn .td{font-size:12px;line-height:1.35;margin-top:2px}
+    .trackBtn .tm{font-size:10px;margin-top:4px}
+    #howto{grid-template-columns:1fr 1fr;gap:5px 12px;font-size:11.5px;line-height:1.45}
+    #assistBtn{font-size:12px;padding:6px 14px}
+    #howto kbd{padding:0 4px;font-size:11px;margin:0 1px;box-shadow:0 1px 0 #7fb6dd}
+    .bigBtn{font-size:21px;padding:13px 30px;border-radius:14px;max-width:100%}
+    #startBtn{position:sticky;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:2;flex:none}
+    .ghostBtn{font-size:14px;padding:10px 18px}
+    #podium{gap:8px}.pod{width:96px}.pod .who{font-size:14px}.pod .block{font-size:32px}
+    #resTable{font-size:13px;width:100%}#resTable td,#resTable th{padding:4px 8px}
+    /* race HUD: compact, nothing wider than the screen */
+    #standings{display:none}#minimap{display:none}#hint{display:none}
+    #posBox{left:10px;top:calc(10px + env(safe-area-inset-top,0px));padding:6px 10px;min-width:0}
+    #posNum{font-size:34px}#posNum small{font-size:16px}#lapLine{font-size:11px;letter-spacing:1px}
+    #timeBox{left:10px;top:calc(84px + env(safe-area-inset-top,0px));padding:6px 10px}
+    #timeBox .t{font-size:16px}#timeBox .lab{font-size:8px;letter-spacing:1.5px}
+    #puckBox{left:10px;bottom:calc(152px + env(safe-area-inset-bottom,0px));min-width:0;width:158px;padding:8px 10px}
+    #puckBox .lab{font-size:8px;letter-spacing:1.2px}
+    #pucks{font-size:16px}#driftWrap{height:9px;margin-top:6px}#driftLab{font-size:9px;letter-spacing:.8px}
+    #speedBox{right:10px;bottom:calc(146px + env(safe-area-inset-bottom,0px));padding:6px 10px}
+    #speedNum{font-size:28px}#speedBox .unit{font-size:9px}
+    #msg{font-size:min(52px,13vw);max-width:96vw;white-space:normal;line-height:1.05}
+    #submsg{font-size:13px;letter-spacing:1.5px;max-width:94vw;white-space:normal;text-align:center;top:calc(26% + 52px)}
+    /* touch: left pair in a row, right four as a 2x2 grid — fits 390px */
+    #touch{padding:0 calc(10px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+    .tCluster{gap:8px}
+    .tCluster:last-child{display:grid;grid-template-columns:repeat(2,56px);gap:8px}
+    .tBtn{width:56px;height:56px;font-size:13px}
+    .tBtn[data-k="fire"]{font-size:22px}
+    #wheel{width:132px;height:132px}
+  }
+
+  /* ---------- Short screens: landscape phones ---------- */
+  @media (max-height:500px){
+    .screen{justify-content:flex-start;gap:6px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+      padding:calc(6px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px))
+              calc(10px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+    .logo{padding:6px 24px 5px;border-radius:16px;max-width:100%}
+    .logo .over{font-size:9px;letter-spacing:4px}
+    .logo h1{font-size:min(40px,9.5vh);white-space:nowrap}
+    .logo .tag{font-size:11px;letter-spacing:3px;margin-top:2px;white-space:nowrap}
+    .card{padding:8px 12px}
+    .card h2{font-size:10.5px;letter-spacing:2.5px;margin-bottom:6px}
+    #trackRow{flex-direction:row;gap:8px}
+    .trackBtn{flex:1;min-width:0;padding:8px 10px}
+    .trackBtn .tn{font-size:14px}
+    .trackBtn .td{font-size:11px;line-height:1.3;margin-top:2px}
+    .trackBtn .tm{font-size:9.5px;margin-top:4px}
+    #howto{grid-template-columns:repeat(4,1fr);gap:5px 14px;font-size:11px;line-height:1.5}
+    #howto kbd{padding:0 4px;font-size:10.5px;margin:0 1px;box-shadow:0 1px 0 #7fb6dd}
+    .bigBtn{font-size:18px;padding:9px 30px;border-radius:12px}
+    #startBtn{position:sticky;bottom:calc(4px + env(safe-area-inset-bottom,0px));z-index:2;flex:none}
+    .ghostBtn{font-size:13px;padding:9px 16px}
+    #podium{gap:8px}.pod{width:100px}.pod .who{font-size:14px}.pod .block{font-size:30px}
+    #resTable{font-size:13px}#resTable td,#resTable th{padding:3px 9px}
+    /* race HUD: standings kept but slim, minimap dropped */
+    #minimap{display:none}#hint{display:none}
+    #posBox{left:8px;top:calc(8px + env(safe-area-inset-top,0px));padding:5px 10px;min-width:0}
+    #posNum{font-size:30px}#posNum small{font-size:15px}#lapLine{font-size:10px;letter-spacing:1px}
+    #timeBox{left:8px;top:calc(76px + env(safe-area-inset-top,0px));padding:5px 9px}
+    #timeBox .t{font-size:15px}#timeBox .lab{font-size:8px;letter-spacing:1.5px}
+    #standings{right:8px;top:calc(8px + env(safe-area-inset-top,0px));width:154px;padding:7px 8px}
+    #standings h3{font-size:9px;letter-spacing:2px;margin-bottom:3px}
+    #standings li{font-size:11px;padding:1.5px 4px;gap:5px}
+    #standings li .n{width:13px}#standings li .dot{width:9px;height:9px}#standings li .gap{font-size:9px}
+    #puckBox{left:8px;bottom:calc(120px + env(safe-area-inset-bottom,0px));min-width:0;width:168px;padding:7px 10px}
+    #puckBox .lab{font-size:8px;letter-spacing:1.2px}
+    #pucks{font-size:15px}#driftWrap{height:9px;margin-top:5px}#driftLab{font-size:9px;letter-spacing:.8px}
+    #speedBox{right:8px;bottom:calc(72px + env(safe-area-inset-bottom,0px));padding:6px 10px}
+    #speedNum{font-size:28px}#speedBox .unit{font-size:9px}
+    #msg{font-size:min(56px,14vh);max-width:96vw;white-space:normal;line-height:1.05}
+    #submsg{font-size:14px;letter-spacing:2px;max-width:94vw;white-space:normal;text-align:center;top:calc(26% + 46px)}
+    /* touch: single row each side, clear of the HUD panels above */
+    #touch{padding:0 calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+    .tCluster{gap:8px}
+    .tCluster:last-child{display:flex}
+    .tBtn{width:54px;height:54px;font-size:12px}
+    .tBtn[data-k="fire"]{font-size:21px}
+    #wheel{width:84px;height:84px;margin-left:2px;margin-bottom:8px}
+    #wheel .wLab{bottom:8px;font-size:7.5px}
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="posBox" class="panel"><div id="posNum">8<small>/8</small></div><div id="lapLine">LAP 1/3</div></div>
+    <div id="timeBox" class="panel"><div class="lab">RACE TIME</div><div class="t" id="raceTime">0:00.0</div><div class="lab" id="bestLab">BEST LAP --:--.-</div></div>
+    <div id="standings" class="panel"><h3>LIVE STANDINGS</h3><ol id="standList"></ol></div>
+    <div id="minimap" class="panel"><canvas id="mini" width="412" height="276"></canvas></div>
+    <div id="puckBox" class="panel">
+      <div class="lab">PUCKS IN THE BAG — SPACE TO SHOOT</div>
+      <div id="pucks">🏒</div>
+      <div id="driftWrap"><div id="driftBar"></div></div>
+      <div id="driftLab">HOLD SHIFT IN A CORNER TO DRIFT-CHARGE</div>
+    </div>
+    <div id="speedBox" class="panel"><div id="speedNum">0</div><div class="unit">KM/H</div></div>
+    <div id="msg"></div><div id="submsg"></div>
+    <div id="statusPill"></div>
+    <button id="viewBtn" aria-label="Toggle camera view">📷 CHASE CAM · C</button>
+    <div id="skipHint">TAP / ANY KEY TO SKIP ▸▸</div>
+    <div id="hint">W drive · S brake · A/D or hold-mouse steer · SHIFT drift · SPACE slapshot · C camera · R back on track</div>
+  </div>
+
+  <div id="touch">
+    <div class="tCluster">
+      <div id="wheel" aria-label="Steering wheel: drag left or right to steer" data-steer="0">
+        <svg viewBox="0 0 132 132">
+          <defs><linearGradient id="whM" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#4a86b8"/><stop offset=".55" stop-color="#24507e"/><stop offset="1" stop-color="#12365c"/>
+          </linearGradient></defs>
+          <g id="wheelRotor">
+            <circle cx="66" cy="66" r="52" fill="none" stroke="url(#whM)" stroke-width="15"/>
+            <circle cx="66" cy="66" r="52" fill="none" stroke="rgba(190,230,255,.75)" stroke-width="2.4"/>
+            <circle cx="66" cy="66" r="44.5" fill="none" stroke="rgba(140,210,255,.4)" stroke-width="1.6"/>
+            <path d="M66 66 L24 48 M66 66 L108 48 M66 66 L66 112" stroke="#2e6ea8" stroke-width="13" stroke-linecap="round"/>
+            <path d="M66 66 L24 48 M66 66 L108 48 M66 66 L66 112" stroke="rgba(190,230,255,.55)" stroke-width="2" stroke-linecap="round"/>
+            <path d="M58 8.5 A58 58 0 0 1 74 8.5" fill="none" stroke="#ffd23e" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="66" cy="66" r="17" fill="url(#whM)" stroke="#9fd8ff" stroke-width="2.4"/>
+            <ellipse cx="66" cy="68" rx="9" ry="5" fill="#0b0f14" stroke="#e8f4ff" stroke-width="1.6"/>
+            <path d="M60 66.4 Q66 64.8 72 66.4" fill="none" stroke="#fff" stroke-width="1.4"/>
+          </g>
+          <path d="M14 66 l7 -6 v12 z M118 66 l-7 -6 v12 z" fill="#35c4ff" opacity=".9"/>
+        </svg>
+        <span class="wLab">◀ DRAG TO STEER ▶</span>
+      </div>
+    </div>
+    <div class="tCluster">
+      <div class="tBtn" data-k="fire" aria-label="Slapshot"><svg width="38" height="32" viewBox="0 0 38 32"><path d="M26 2 L15 21 L6 24" fill="none" stroke="#ffd23e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 24 L3 28" stroke="#eaf6ff" stroke-width="4" stroke-linecap="round"/><ellipse cx="17" cy="27" rx="7" ry="3.4" fill="#0a1626" stroke="#9fd8ff" stroke-width="1.6"/><path d="M12 25.6 Q17 24.2 22 25.6" fill="none" stroke="#9fd8ff" stroke-width="1.2" opacity=".8"/></svg><span class="tLab">SHOOT</span></div>
+      <div class="tBtn" data-k="drift" aria-label="Drift"><svg width="38" height="26" viewBox="0 0 38 26"><path d="M4 21 Q14 4 34 7" fill="none" stroke="#35c4ff" stroke-width="4" stroke-linecap="round"/><path d="M4 21 Q12 10 24 9" fill="none" stroke="#eaf6ff" stroke-width="2.4" stroke-linecap="round" opacity=".9"/><circle cx="6" cy="14" r="1.8" fill="#dff4ff"/><circle cx="11" cy="10" r="1.4" fill="#dff4ff"/><circle cx="3" cy="9" r="1.3" fill="#dff4ff"/></svg><span class="tLab">DRIFT</span></div>
+      <div class="tBtn" data-k="brake" aria-label="Brake pedal"><svg width="44" height="26" viewBox="0 0 44 26"><defs><linearGradient id="brkM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b5a86"/><stop offset=".55" stop-color="#16365c"/><stop offset="1" stop-color="#0a2038"/></linearGradient></defs><rect x="3" y="3" width="38" height="20" rx="5" fill="url(#brkM)" stroke="#ff5a3c" stroke-width="2.2"/><path d="M8 8.5 H36 M8 13 H36 M8 17.5 H36" stroke="#9fd8ff" stroke-width="2.4" stroke-linecap="round" opacity=".75"/><path d="M6 5.5 Q22 2.5 38 5.5" fill="none" stroke="#dff4ff" stroke-width="1.6" opacity=".9"/></svg><span class="tLab">BRAKE</span></div>
+      <div class="tBtn" data-k="gas" aria-label="Gas pedal"><svg width="26" height="40" viewBox="0 0 26 40"><defs><linearGradient id="gasM" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b5a86"/><stop offset=".5" stop-color="#1d4a73"/><stop offset="1" stop-color="#0a2038"/></linearGradient></defs><rect x="4" y="2" width="18" height="36" rx="6" fill="url(#gasM)" stroke="#ffb300" stroke-width="2.2"/><path d="M9 7 V33 M13 6 V34 M17 7 V33" stroke="#9fd8ff" stroke-width="2.2" stroke-linecap="round" opacity=".75"/><path d="M6 4.5 Q13 2 20 4.5" fill="none" stroke="#dff4ff" stroke-width="1.6" opacity=".9"/></svg><span class="tLab">GAS</span></div>
+    </div>
+  </div>
+
+  <div id="menu" class="screen">
+    <div class="logo">
+      <div class="over">ICE RINK GRAND PRIX</div>
+      <h1><span class="a">SLAPSHOT</span> <span class="b">KART</span></h1>
+      <div class="tag">DRIFT · CHARGE · SHOOT THE PUCK</div>
+    </div>
+    <div class="card panel">
+      <h2>CHOOSE YOUR CIRCUIT — 8 RACERS · 3 LAPS</h2>
+      <div id="trackRow"></div>
+    </div>
+    <div class="card panel">
+      <h2>HOW IT WORKS</h2>
+      <div id="howto">
+        <div>Mobile: <b>auto-gas</b> on — drag the <b>wheel</b> to steer. Desktop: <kbd>W</kbd>/<kbd>S</kbd>/<kbd>A</kbd>/<kbd>D</kbd> or <b>hold mouse</b> to steer by position. <kbd>C</kbd> camera, <kbd>R</kbd> back on track.</div>
+        <div>Hold a hard turn (or <kbd>SHIFT</kbd> / DRIFT) through a corner to <b>drift</b> — a clean drift banks a <b>puck</b> and charges a boost.</div>
+        <div>Tap SHOOT (or <kbd>SPACE</kbd>) to <b>slapshot</b> a puck: hit a rival and they spin out on the ice.</div>
+        <div>Grab <b>pucks</b> and <b>boost pads</b>; <b>yellow BRAKE zones</b> warn before sharp corners. Snow and cracked ice slow you down.</div>
+      </div>
+    </div>
+    <div id="assistRow">
+      <button id="assistBtn">🧭 SMART STEERING: <b id="assistVal">STRONG</b></button>
+      <button id="dirBtn">🔁 DIRECTION: <b id="dirVal">FORWARD</b></button>
+      <button id="wxBtn">🌤️ CONDITIONS: <b id="wxVal">CLEAR</b></button>
+    </div>
+    <button class="bigBtn" id="startBtn">🏁 DROP THE PUCK!</button>
+  </div>
+
+  <div id="results" class="screen">
+    <div class="logo"><div class="over">FINAL RESULTS</div><h1 style="font-size:min(64px,10vw)"><span class="a" id="resTitle">YOU WIN!</span></h1></div>
+    <div id="podium"></div>
+    <div class="card panel" style="width:auto"><table id="resTable"></table></div>
+    <div class="btnRow">
+      <button class="bigBtn" id="againBtn">↻ RACE AGAIN</button>
+      <button class="ghostBtn" id="menuBtn">CHANGE CIRCUIT</button>
+    </div>
+  </div>
+</div>
+<script src="js/tracks.js"></script>
+<script src="js/input.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/camera3d.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
